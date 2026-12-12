@@ -72,6 +72,15 @@ const padrao = () => ({
   enviados: {},
   config: {
     inicio: '08:00', fim: '18:00', intervalo: 30, dias: [1, 2, 3, 4, 5],
+    tema: 'champagne',
+    idioma: 'pt-BR',
+    notificacoes: { agendamentos: true, estoque: true, retornos: true, som: false },
+    sociais: {
+      instagram: { usuario: '', publico: false },
+      whatsapp: { usuario: '', publico: true },
+      tiktok: { usuario: '', publico: false },
+      site: { usuario: '', publico: false },
+    },
     msgs: {
       lembrete: 'Olá, {nome}! Lembrando do seu horário de {servico} em {data} às {hora} na Lumi Glow. Pode confirmar?',
       pos: 'Oi, {nome}! Como você está após o {servico}? {cuidados} Qualquer dúvida, é só chamar.',
@@ -99,7 +108,20 @@ const migrar = () => {
   db.perfil.foto ??= '';
   if (!db.profissionais?.length) db.profissionais = [{ id: uid(), nome: 'Equipe' }];
   db.bloqueios ||= []; db.pacotes ||= []; db.produtos ||= []; db.espera ||= []; db.lancamentos ||= [];
-  db.automacao ||= { luz: false, ar: false };
+  db.automacao ||= { luz: false, ar: false, vinculados: [] };
+  db.automacao.vinculados ||= [];
+  db.config.tema ||= 'champagne';
+  db.config.idioma ||= 'pt-BR';
+  db.config.notificacoes = { agendamentos: true, estoque: true, retornos: true, som: false, ...db.config.notificacoes };
+  db.config.sociais = {
+    instagram: { usuario: '', publico: false },
+    whatsapp: { usuario: '', publico: true },
+    tiktok: { usuario: '', publico: false },
+    site: { usuario: '', publico: false },
+    ...db.config.sociais
+  };
+  db.denuncias ||= [];
+  db.feedbacks ||= [];
   db.agendamentos.forEach(a => { a.profissionalId ??= db.profissionais[0].id; });
 
   db.flags ||= {};
@@ -142,6 +164,56 @@ const bloqueado = (data, ini, dur) => db.bloqueios.some(b => b.data === data && 
 const conflito = (data, ini, dur, ignorar, prof) =>
   bloqueado(data, ini, dur) ? 'bloqueio'
   : ativos().some(a => a.id !== ignorar && a.profissionalId === prof && a.inicio.slice(0, 10) === data && ini < fimMin(a) && iniMin(a) < ini + dur) ? 'agenda' : '';
+
+// ---------- Temas (6 paletas) e Idiomas ----------
+const TEMAS = {
+  champagne: { nome: 'Champagne Clássico (Claro)', tipo: 'Claro', swatch: ['#F8F2EC', '#C9A96E', '#5C4D3C'] },
+  rose:      { nome: 'Rosé Quartz (Claro)', tipo: 'Claro', swatch: ['#FDF4F5', '#C87D87', '#5A3A40'] },
+  lavanda:   { nome: 'Lavanda Suave (Claro)', tipo: 'Claro', swatch: ['#F5F3FA', '#8B79B8', '#3F3756'] },
+  noite:     { nome: 'Noite Dourada (Escuro)', tipo: 'Escuro', swatch: ['#1C1917', '#D4AF6A', '#F3EDE6'] },
+  obsidiana: { nome: 'Obsidiana & Rosé (Escuro)', tipo: 'Escuro', swatch: ['#18151A', '#D98C9A', '#F4ECEE'] },
+  esmeralda: { nome: 'Esmeralda Noturno (Escuro)', tipo: 'Escuro', swatch: ['#131C1A', '#7AB89E', '#E8F1EE'] },
+};
+
+function aplicarTema(id) {
+  const chave = TEMAS[id] ? id : 'champagne';
+  document.documentElement.setAttribute('data-tema', chave);
+}
+aplicarTema(db.config.tema);
+
+const I18N = {
+  'pt-BR': {
+    secaoDashboard: 'Início', secaoAgenda: 'Agenda', secaoClientes: 'Clientes',
+    secaoProcedimentos: 'Procedimentos', secaoSessoes: 'Sessões', secaoFinanceiro: 'Financeiro',
+    secaoRelatorios: 'Relatórios', secaoAutomacoes: 'Automações', secaoConfig: 'Configurações',
+    subtitulo: 'Aqui está um resumo da sua clínica hoje.', sair: 'Sair'
+  },
+  'en': {
+    secaoDashboard: 'Home', secaoAgenda: 'Schedule', secaoClientes: 'Clients',
+    secaoProcedimentos: 'Procedures', secaoSessoes: 'Sessions', secaoFinanceiro: 'Financial',
+    secaoRelatorios: 'Reports', secaoAutomacoes: 'Automations', secaoConfig: 'Settings',
+    subtitulo: 'Here is a summary of your clinic today.', sair: 'Sign out'
+  },
+  'es': {
+    secaoDashboard: 'Inicio', secaoAgenda: 'Agenda', secaoClientes: 'Clientes',
+    secaoProcedimentos: 'Procedimientos', secaoSessoes: 'Sesiones', secaoFinanceiro: 'Finanzas',
+    secaoRelatorios: 'Informes', secaoAutomacoes: 'Automatizaciones', secaoConfig: 'Configuración',
+    subtitulo: 'Aquí tienes un resumen de tu clínica hoy.', sair: 'Salir'
+  }
+};
+
+function aplicarIdioma(lang) {
+  const dic = I18N[lang] || I18N['pt-BR'];
+  document.documentElement.lang = lang || 'pt-BR';
+  $$('.menu-btn').forEach(btn => {
+    const svg = btn.querySelector('svg');
+    const txt = dic[btn.dataset.secao];
+    if (svg && txt) btn.replaceChildren(svg, ' ' + txt);
+  });
+  const sub = $('.saudacao .dica');
+  if (sub) sub.textContent = dic.subtitulo;
+  if ($('#btnSair')) $('#btnSair').textContent = dic.sair;
+}
 
 // ---------- Menu em gaveta (celular) e data de hoje ----------
 const menuLateral = $('#menuLateral');
@@ -242,6 +314,10 @@ function atualizarIdentidadeUsuario() {
   if (elCargo) elCargo.textContent = cargoExibicao;
   renderAvatar(elAvatar, foto);
   if (tituloSaudacao) tituloSaudacao.textContent = `Olá, ${nomeExibicao}!`;
+
+  if ($('#cfgPerfilNome')) $('#cfgPerfilNome').textContent = nomeExibicao;
+  if ($('#cfgPerfilCargo')) $('#cfgPerfilCargo').textContent = `${cargoExibicao}${usuarioLogin ? ' · ' + usuarioLogin : ''}`;
+  renderAvatar($('#cfgPerfilAvatar'), foto);
 }
 
 const modalPerfil = $('#modalPerfil');
@@ -254,21 +330,25 @@ function atualizarPreviewModalPerfil() {
   if (btnRemover) btnRemover.hidden = !fotoPerfilTemp;
 }
 
+function abrirModalPerfil() {
+  if (!modalPerfil) return;
+  setMenuGaveta(false);
+  const user = usuarioAtualObj();
+  const usuarioAtual = user?.u || sessionStorage.getItem('lumiglow:usuarioNome') || '';
+  $('#pfNome').value = user?.nome || usuarioAtual || '';
+  $('#pfCargo').value = user?.cargo || 'Colaboradora';
+  $('#pfUsuario').value = usuarioAtual;
+  $('#pfSenha').value = '';
+  $('#pfFoto').value = '';
+  $('#pfErro').textContent = '';
+  fotoPerfilTemp = user?.foto || '';
+  atualizarPreviewModalPerfil();
+  modalPerfil.showModal();
+}
+
 if (btnPerfil && modalPerfil) {
-  btnPerfil.addEventListener('click', () => {
-    setMenuGaveta(false);
-    const user = usuarioAtualObj();
-    const usuarioAtual = user?.u || sessionStorage.getItem('lumiglow:usuarioNome') || '';
-    $('#pfNome').value = user?.nome || usuarioAtual || '';
-    $('#pfCargo').value = user?.cargo || 'Colaboradora';
-    $('#pfUsuario').value = usuarioAtual;
-    $('#pfSenha').value = '';
-    $('#pfFoto').value = '';
-    $('#pfErro').textContent = '';
-    fotoPerfilTemp = user?.foto || '';
-    atualizarPreviewModalPerfil();
-    modalPerfil.showModal();
-  });
+  btnPerfil.addEventListener('click', abrirModalPerfil);
+  $('#btnEditarPerfilConfig')?.addEventListener('click', abrirModalPerfil);
 
   $('#pfFoto').addEventListener('change', async e => {
     const file = e.target.files[0];
@@ -385,6 +465,8 @@ function abrir() {
   if ($('#telaLogin')) $('#telaLogin').hidden = true;
   $('#app').hidden = false;
   if (btnMenu) btnMenu.hidden = false;
+  aplicarTema(db.config.tema);
+  aplicarIdioma(db.config.idioma);
   atualizarIdentidadeUsuario();
   ir('secaoDashboard');
 }
@@ -417,16 +499,19 @@ $$('.menu-btn').forEach(b => b.addEventListener('click', () => {
 }));
 document.addEventListener('input', e => { if (e.target.matches('[data-tel]')) e.target.value = mascara(e.target.value); });
 
-// ---------- Automações (luz, ar-condicionado, temperatura e umidade) ----------
-// Para ligar a um dispositivo real (ex.: ESP32 na rede da clínica), coloque o endereço abaixo.
-// Esperado:  GET  {API}/sensor        -> { "temperatura": 24.5, "umidade": 58 }
-//            POST {API}/luz           -> corpo { "ligado": true|false }
-//            POST {API}/ar            -> corpo { "ligado": true|false }
-// Vazio = modo simulado (os valores são fictícios e só o estado dos botões fica salvo).
+// ---------- Automações (luz, ar-condicionado, temperatura, umidade e vínculos smart) ----------
 const AUTOMACAO_API = '';
 const AUTOMACAO_INTERVALO_MS = 5000;
 const autoSim = { temp: 26.5, umid: 58 };
 let autoTimer = null;
+
+const TIPOS_DISPOSITIVO = {
+  alexa: { icone: '🗣️', nome: 'Amazon Alexa / Echo', cat: 'Assistente de voz' },
+  google: { icone: '🎙️', nome: 'Google Home / Assistant', cat: 'Assistente de voz' },
+  ar: { icone: '❄️', nome: 'Ar-condicionado Smart (IR/Wi-Fi)', cat: 'Climatização' },
+  eletrica: { icone: '⚡', nome: 'Central Elétrica / Relé Smart', cat: 'Iluminação e tomadas' },
+  fechadura: { icone: '🔐', nome: 'Fechadura Digital da Recepção', cat: 'Segurança' },
+};
 
 async function lerSensor() {
   if (AUTOMACAO_API) {
@@ -507,9 +592,53 @@ async function alternarDispositivo(chave) {
   }
 }
 
+function renderDispositivosVinculados() {
+  const ul = $('#listaVinculados');
+  if (!ul) return;
+  const lista = db.automacao.vinculados || [];
+  ul.replaceChildren(...(lista.length ? lista.map(d => {
+    const meta = TIPOS_DISPOSITIVO[d.tipo] || { icone: '🔌', nome: d.tipo, cat: 'Smart' };
+    return h('li', {},
+      h('span', {},
+        h('b', {}, `${meta.icone} ${d.apelido}`),
+        ` · ${meta.nome} (${d.ambiente}) · `,
+        h('span', { class: d.conectado ? 'tag-receita' : 'vazio' }, d.conectado ? '● Conectado' : '○ Pausado')
+      ),
+      h('span', {},
+        h('button', {
+          type: 'button', class: 'btn btn-neutro btn-mini',
+          onclick: () => { d.conectado = !d.conectado; salvar(); renderDispositivosVinculados(); }
+        }, d.conectado ? 'Pausar' : 'Reconectar'),
+        h('button', {
+          type: 'button', class: 'btn btn-perigo btn-mini',
+          onclick: () => {
+            if (!confirm(`Desvincular "${d.apelido}"?`)) return;
+            db.automacao.vinculados = db.automacao.vinculados.filter(x => x.id !== d.id);
+            salvar(); renderDispositivosVinculados();
+          }
+        }, 'Desvincular')
+      )
+    );
+  }) : [h('li', { class: 'vazio' }, 'Nenhum dispositivo externo vinculado (Alexa, ar-condicionado smart ou central elétrica).')]));
+}
+
+$('#formVincularDisp')?.addEventListener('submit', e => {
+  e.preventDefault();
+  const tipo = $('#autoTipoDisp').value;
+  const apelido = $('#autoApelidoDisp').value.trim();
+  const ambiente = $('#autoAmbienteDisp').value.trim() || 'Sala de atendimento';
+  const endpoint = $('#autoEndpointDisp').value.trim();
+  if (!apelido) return;
+  db.automacao.vinculados.push({ id: uid(), tipo, apelido, ambiente, endpoint, conectado: true });
+  e.target.reset();
+  salvar();
+  renderDispositivosVinculados();
+});
+
 function renderAutomacoes() {
   pintarAutomacao();
   atualizarSensor();
+  renderDispositivosVinculados();
   clearInterval(autoTimer);
   autoTimer = setInterval(() => {
     if ($('#secaoAutomacoes').hidden) { clearInterval(autoTimer); autoTimer = null; return; }
@@ -742,6 +871,35 @@ function tarefas() {
 }
 
 // ---------- Início (Painel) ----------
+function gerarNotificacoesSistema() {
+  const notas = [];
+  const cfgNotif = db.config.notificacoes || {};
+  const agora = new Date();
+  const hoje = iso(agora);
+
+  if (cfgNotif.agendamentos !== false) {
+    const pendentesHoje = ativos().filter(a => a.inicio.startsWith(hoje) && a.status === 'agendado');
+    if (pendentesHoje.length) {
+      notas.push({ tipo: 'Agenda', texto: `${pendentesHoje.length} atendimento(s) de hoje aguardando confirmação.`, acao: () => ir('secaoAgenda'), btn: 'Ver agenda' });
+    }
+  }
+  if (cfgNotif.estoque !== false) {
+    for (const p of db.produtos.filter(x => x.qtd <= x.minimo)) {
+      notas.push({ tipo: 'Estoque', texto: `${p.nome} está com estoque baixo (${p.qtd} un.).`, acao: () => ir('secaoProcedimentos'), btn: 'Repor' });
+    }
+  }
+  if (cfgNotif.retornos !== false) {
+    const semRet = db.clientes.filter(c => {
+      const u = ultimo(c.id);
+      return u && (agora - new Date(u.inicio)) / 864e5 >= 30 && !ativos().some(a => a.clienteId === c.id && new Date(a.inicio) > agora);
+    });
+    if (semRet.length) {
+      notas.push({ tipo: 'Relacionamento', texto: `${semRet.length} cliente(s) sem retorno há mais de 30 dias.`, acao: () => ir('secaoClientes'), btn: 'Ver clientes' });
+    }
+  }
+  return notas;
+}
+
 function renderDashboard() {
   const agora = new Date(), hoje = iso(agora), mesAtual = hoje.slice(0, 7);
 
@@ -786,7 +944,18 @@ function renderDashboard() {
     }
   }
 
-  // 3. Mensagens para enviar hoje
+  // 3. Notificações do sistema
+  const ulNotif = $('#listaNotificacoesDash');
+  if (ulNotif) {
+    const notas = gerarNotificacoesSistema();
+    if ($('#badgeNotifDash')) $('#badgeNotifDash').textContent = notas.length;
+    ulNotif.replaceChildren(...(notas.length ? notas.map(n => h('li', {},
+      h('span', {}, h('b', {}, `🔔 ${n.tipo}: `), n.texto),
+      h('button', { type: 'button', class: 'btn btn-neutro btn-mini', onclick: n.acao }, n.btn)
+    )) : [h('li', { class: 'vazio' }, 'Nenhuma notificação pendente no momento.')]));
+  }
+
+  // 4. Mensagens para enviar hoje
   const ul = $('#listaTarefas'); ul.replaceChildren();
   const ts = tarefas();
   if (!ts.length) ul.append(h('li', { class: 'vazio' }, 'Nenhuma mensagem pendente.'));
@@ -800,22 +969,50 @@ function renderDashboard() {
 function limparFormCliente() {
   $('#formCliente').reset(); $('#cId').value = ''; $('#cErro').textContent = '';
   $('#cTitulo').textContent = 'Novo cadastro'; $('#cCancelar').hidden = true;
+  const det = $('#anamneseBox');
+  if (det) det.open = false;
 }
 $('#cCancelar').onclick = limparFormCliente;
 $('#busca').addEventListener('input', renderClientes);
 
-function renderClientes() {
+async function contarFotosPorCliente() {
+  try {
+    const todas = (await dbFoto('readonly', s => s.getAll())) || [];
+    const mapa = {};
+    for (const f of todas) mapa[f.clienteId] = (mapa[f.clienteId] || 0) + 1;
+    return mapa;
+  } catch {
+    return {};
+  }
+}
+
+async function renderClientes() {
   preencherSelects();
   const q = $('#busca').value.trim().toLowerCase(), qd = soDig(q), tb = $('#tabelaClientesBody');
+  const fotosMap = await contarFotosPorCliente();
   tb.replaceChildren();
   const lista = db.clientes.filter(c => !q || c.nome.toLowerCase().includes(q) || (qd && soDig(c.telefone).includes(qd)));
-  if (!lista.length) tb.append(h('tr', {}, h('td', { colspan: 6, class: 'vazio' }, 'Nenhum cliente encontrado.')));
+  if (!lista.length) {
+    tb.append(h('tr', {}, h('td', { colspan: 7, class: 'vazio' }, 'Nenhum cliente encontrado.')));
+    return;
+  }
   for (const c of lista.sort((a, b) => a.nome.localeCompare(b.nome))) {
     const hist = ativos().filter(a => a.clienteId === c.id && a.status === 'concluido').sort((x, y) => x.inicio.localeCompare(y.inicio));
+    const qtdFotos = fotosMap[c.id] || 0;
+    const statusFoto = c.foto
+      ? h('span', { class: 'tag-foto-ok' }, `📷 ${qtdFotos}`)
+      : h('span', { class: 'vazio' }, 'Não aut.');
+
     tb.append(h('tr', {},
-      h('td', {}, c.nome), h('td', {}, c.telefone), h('td', {}, c.consentimento ? 'Sim' : 'Pendente'),
-      h('td', {}, hist.length), h('td', {}, hist.length ? `${hist.at(-1).servico} (${brData(hist.at(-1).inicio)})` : '—'),
-      h('td', {}, h('button', { type: 'button', class: 'btn btn-ok', onclick: () => abrirFicha(c) }, 'Ficha'),
+      h('td', {}, h('strong', {}, c.nome)),
+      h('td', {}, c.telefone),
+      h('td', {}, c.consentimento ? 'Sim' : 'Pendente'),
+      h('td', {}, statusFoto),
+      h('td', {}, hist.length),
+      h('td', {}, hist.length ? `${hist.at(-1).servico} (${brData(hist.at(-1).inicio)})` : '—'),
+      h('td', {},
+        h('button', { type: 'button', class: 'btn btn-ok', onclick: () => abrirFicha(c, true) }, 'Fotos'),
+        h('button', { type: 'button', class: 'btn btn-neutro', onclick: () => abrirFicha(c) }, 'Ficha'),
         h('button', { type: 'button', class: 'btn btn-neutro', onclick: () => editarCliente(c) }, 'Editar'),
         h('button', { type: 'button', class: 'btn btn-perigo', onclick: () => excluirCliente(c) }, 'Excluir'))));
   }
@@ -826,6 +1023,8 @@ function editarCliente(c) {
   $('#cAlergias').value = c.alergias || ''; $('#cMeds').value = c.meds || ''; $('#cHist').value = c.hist || '';
   $('#cGest').checked = !!c.gestante; $('#cTermo').checked = !!c.termo;
   $('#cInd').value = c.indicadaPor || ''; $('#cFoto').checked = !!c.foto;
+  const det = $('#anamneseBox');
+  if (det) det.open = !!(c.alergias || c.meds || c.hist || c.gestante || c.termo);
   $('#cTitulo').textContent = 'Editar cliente'; $('#cCancelar').hidden = false;
   $('#cNome').focus(); scrollTo({ top: 0 });
 }
@@ -846,8 +1045,11 @@ $('#formCliente').addEventListener('submit', e => {
   if (dup) return erro(`Esse telefone já está cadastrado para ${dup.nome}.`);
   const dados = { nome: $('#cNome').value.trim(), telefone: tel, email: $('#cEmail').value.trim(), nascimento: $('#cNasc').value, obs: $('#cObs').value.trim(), consentimento: $('#cConsent').checked,
     alergias: $('#cAlergias').value.trim(), meds: $('#cMeds').value.trim(), hist: $('#cHist').value.trim(), gestante: $('#cGest').checked, termo: $('#cTermo').checked, indicadaPor: $('#cInd').value, foto: $('#cFoto').checked };
-  if (id) Object.assign(cli(id), dados); else db.clientes.push({ id: uid(), ...dados });
+  let alvo;
+  if (id) { alvo = cli(id); Object.assign(alvo, dados); }
+  else { alvo = { id: uid(), ...dados }; db.clientes.push(alvo); }
   salvar(); limparFormCliente(); renderClientes();
+  if (alvo.foto && !id) abrirFicha(alvo, true);
 });
 
 const fill = (sel, ops) => { if (!sel) return; const v = sel.value; sel.replaceChildren(...ops); if ([...sel.options].some(o => o.value === v)) sel.value = v; };
@@ -1168,7 +1370,7 @@ async function montarFotos(c) {
   } catch { box.append(h('p', { class: 'erro' }, 'Não foi possível abrir as fotos neste navegador.')); }
 }
 
-function abrirFicha(c) {
+function abrirFicha(c, focarFotos = false) {
   $('#fTitulo').textContent = 'Ficha · ' + c.nome;
   const sessoes = ativos().filter(a => a.clienteId === c.id).sort((x, y) => y.inicio.localeCompare(x.inicio));
   const linha = (r, v) => h('p', {}, h('b', {}, r + ': '), v || '—');
@@ -1181,15 +1383,292 @@ function abrirFicha(c) {
       h('b', {}, `${brData(a.inicio)} · ${a.servico} · ${ROT[a.status]}`),
       h('div', {}, `${db.profissionais.find(p => p.id === a.profissionalId)?.nome ?? '—'} · Valor ${brl(a.valor ?? a.preco)} · Pago ${brl(a.pago || 0)}${a.forma ? ' (' + a.forma + ')' : ''}`),
       a.evolucao ? h('div', {}, a.evolucao) : null)) : [h('p', { class: 'vazio' }, 'Nenhum atendimento registrado.')]));
-  $('#fCorpo').append(h('h4', {}, 'Fotos de antes e depois'), h('div', { id: 'fFotos' }));
+  const tituloFotos = h('h4', { id: 'secFotosFicha' }, 'Fotos de antes e depois');
+  $('#fCorpo').append(tituloFotos, h('div', { id: 'fFotos' }));
   montarFotos(c);
   $('#modalFicha').showModal();
+  if (focarFotos) setTimeout(() => tituloFotos.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 }
-$('#btnFecharFicha').onclick = () => $('#modalFicha').close();
+$('#btnFecharFicha').onclick = () => {
+  $('#modalFicha').close();
+  if (!$('#secaoClientes').hidden) renderClientes();
+};
+
+// ---------- Lumizinha (Assistente Inteligente Local — 100% Client-Side / Sem API Externa) ----------
+
+// Caminho da imagem de perfil da Lumizinha:
+const LUMIZINHA_AVATAR = '../images/Lumizinha_IA.jfif';
+
+const FAQ_LUMIZINHA = [
+  'O que é o Lumi Glow?',
+  'Como agendar ou remarcar um horário?',
+  'Quantos clientes e procedimentos tenho hoje?',
+  'Como funciona o controle de pacotes e estoque?',
+  'Como vincular Alexa ou ar-condicionado?',
+];
+
+function adicionarBolhaLumi(autor, texto) {
+  const box = $('#chatLumizinha');
+  if (!box) return null;
+
+  const cabecalho = autor === 'bot'
+    ? h('div', { class: 'lumi-msg-topo' },
+        h('img', {
+          src: LUMIZINHA_AVATAR,
+          alt: 'Lumizinha',
+          class: 'lumi-msg-avatar',
+          onerror: function () {
+            if (!this.dataset.t) { this.dataset.t = '1'; this.src = '../images/Lumizinha_IA.jfif'; }
+            else if (this.dataset.t === '1') { this.dataset.t = '2'; this.src = 'Lumizinha_IA.jfif'; }
+          }
+        }),
+        h('strong', {}, 'Lumizinha')
+      )
+    : h('strong', {}, 'Você');
+
+  const bolha = h('div', { class: `lumi-msg ${autor}` },
+    cabecalho,
+    h('p', { style: 'white-space: pre-line;' }, texto)
+  );
+  box.append(bolha);
+  box.scrollTop = box.scrollHeight;
+  return bolha;
+}
+
+// Motor inteligente local (consulta dados em tempo real da clínica + base completa do sistema)
+function responderLocalInteligente(pergunta) {
+  const q = pergunta
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  const hoje = iso(new Date());
+  const mesAtual = hoje.slice(0, 7);
+
+  // 1. Saudações
+  if (/^(oi|ola|bom dia|boa tarde|boa noite|ei|hey|tudo bem|como vai)\b/.test(q)) {
+    return 'Olá! Eu sou a Lumizinha ✧, assistente inteligente da Lumi Glow. Posso explicar qualquer tela do sistema ou consultar agora mesmo seus clientes, agenda, financeiro e estoque. Como posso te ajudar?';
+  }
+
+  // 2. O que é o sistema Lumi Glow
+  if (/(o que e|oque e|quem e voce|sobre o sistema|para que serve|lumi glow)/.test(q)) {
+    return 'A Lumi Glow é uma plataforma completa de gestão inteligente para clínicas de estética e bem-estar.\n\nCom ela você controla:\n• Agenda semanal por profissional com repetição automática\n• Cadastro de clientes, ficha de anamnese e galeria privada de Fotos Antes/Depois\n• Procedimentos, controle de estoque e baixa automática por atendimento\n• Pacotes de sessões e lista de espera\n• Financeiro mensal, quitação de pendências e relatórios de desempenho\n• Automação de salas (luz, ar-condicionado, Alexa, Google Home e sensores)';
+  }
+
+  // 3. Consultas dinâmicas aos dados reais da clínica
+  if (/(quantos|quais|lista|total).*(cliente)/.test(q)) {
+    const nomes = db.clientes.slice(0, 6).map(c => c.nome).join(', ');
+    return `Você tem ${db.clientes.length} cliente(s) cadastrado(s) atualmente${nomes ? ` (ex.: ${nomes})` : ''}. Você pode gerenciar todos na aba Clientes.`;
+  }
+
+  if (/(quantos|quais|tem).*(agendamento|horario|atendimento|procedimento).*(hoje|dia)/.test(q) || q.includes('agenda de hoje')) {
+    const ags = ativos().filter(a => a.inicio.startsWith(hoje));
+    if (!ags.length) {
+      return `Hoje (${brData(hoje)}) ainda não há nenhum atendimento agendado na sua grade. Você possui ${db.servicos.length} procedimento(s) disponíveis no catálogo.`;
+    }
+    return `Hoje (${brData(hoje)}) você tem ${ags.length} atendimento(s):\n` +
+      ags.map(a => `• ${a.inicio.slice(11)} — ${cli(a.clienteId)?.nome || 'Cliente'} (${a.servico}) [${ROT[a.status]}]`).join('\n');
+  }
+
+  if (/(receita|faturamento|quanto ganhei|saldo|caixa).*(mes|hoje|atual)/.test(q)) {
+    const val = a => a.valor ?? a.preco;
+    const recAg = ativos().filter(a => a.inicio.startsWith(mesAtual)).reduce((s, a) => s + (a.pago || 0), 0);
+    const recPk = db.pacotes.filter(p => p.data.startsWith(mesAtual)).reduce((s, p) => s + (p.pago || 0), 0);
+    const recMan = db.lancamentos.filter(l => l.tipo === 'receita' && l.data.startsWith(mesAtual)).reduce((s, l) => s + (l.valor || 0), 0);
+    const desp = db.lancamentos.filter(l => l.tipo === 'despesa' && l.data.startsWith(mesAtual)).reduce((s, l) => s + (l.valor || 0), 0);
+    const total = recAg + recPk + recMan;
+    const pendentes = ativos().filter(a => a.status === 'concluido' && (val(a) - (a.pago || 0)) > 0.009).length;
+    return `Resumo financeiro deste mês:\n• Receita recebida: ${brl(total)}\n• Despesas registradas: ${brl(desp)}\n• Saldo líquido: ${brl(total - desp)}\n• Atendimentos concluídos com saldo a receber: ${pendentes}`;
+  }
+
+  if (/(preco|valor|quanto custa|procedimento|servico|catalogo)/.test(q)) {
+    const achado = db.servicos.find(s => q.includes(semEmoji(s.nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    if (achado) {
+      return `O procedimento ${achado.nome} dura ${achado.duracao} minutos e custa ${brl(achado.preco)}.${achado.cuidados ? `\nCuidados pós: ${achado.cuidados}` : ''}`;
+    }
+    return `Você possui ${db.servicos.length} procedimento(s) cadastrados:\n` +
+      db.servicos.map(s => `• ${s.nome}: ${brl(s.preco)} (${s.duracao} min)`).join('\n');
+  }
+
+  if (/(estoque|produto|acabando|insumo)/.test(q)) {
+    const baixos = db.produtos.filter(p => p.qtd <= p.minimo);
+    if (!db.produtos.length) return 'Você ainda não cadastrou produtos no estoque. Acesse Procedimentos → Estoque de produtos para adicionar.';
+    return baixos.length
+      ? `Atenção: ${baixos.length} produto(s) estão no nível mínimo: ${baixos.map(p => `${p.nome} (${p.qtd} un.)`).join(', ')}.`
+      : `Tudo certo com o estoque! Todos os ${db.produtos.length} produto(s) cadastrados estão acima do nível mínimo.`;
+  }
+
+  // 4. Base de conhecimento por tópicos do sistema
+  const topicos = [
+    {
+      chaves: ['agendar', 'marcar', 'remarcar', 'cancelar', 'horario', 'semana', 'repetir', 'agenda', 'bloqueio', 'folga'],
+      resp: 'Na aba Agenda, clique em qualquer horário "livre" para agendar (você pode inclusive repetir semanalmente por até 52 semanas). Para editar, concluir, remarcar ou cancelar, clique direto sobre o bloco colorido do agendamento. Folgas e feriados podem ser bloqueados em Configurações → Bloqueios de agenda.'
+    },
+    {
+      chaves: ['foto', 'antes', 'depois', 'galeria', 'imagem'],
+      resp: 'Para guardar fotos de Antes e Depois: vá em Clientes, marque a caixa "Autoriza o registro de fotos de antes e depois" no cadastro da cliente e clique no botão "Fotos" na tabela. As imagens ficam salvas com privacidade diretamente no navegador.'
+    },
+    {
+      chaves: ['ficha', 'anamnese', 'alergia', 'gestante', 'termo', 'prontuario', 'cliente', 'cadastrar'],
+      resp: 'Na aba Clientes você cadastra pacientes, preenche a ficha de anamnese (alergias, medicamentos, histórico de saúde, gestante/lactante e termo de consentimento) e acompanha todo o histórico clicando no botão "Ficha".'
+    },
+    {
+      chaves: ['pacote', 'sessao', 'sessoes', 'espera', 'fila'],
+      resp: 'Na aba Sessões você vende pacotes (definindo número de sessões e validade) e gerencia a Lista de Espera. Sempre que um atendimento vinculado a pacote é marcado como "Concluído" na Agenda, 1 sessão é descontada automaticamente.'
+    },
+    {
+      chaves: ['financeiro', 'receita', 'despesa', 'pagar', 'receber', 'quitar', 'pix', 'cartao'],
+      resp: 'Na aba Financeiro você acompanha Receita, Despesas e Saldo líquido do mês, pode quitar valores pendentes de clientes com 1 clique e lançar entradas ou saídas manuais (Pix, Cartão, Dinheiro, Transferência).'
+    },
+    {
+      chaves: ['alexa', 'google', 'ar', 'ar-condicionado', 'luz', 'automacao', 'dispositivo', 'temperatura', 'umidade', 'fechadura'],
+      resp: 'Na aba Automações você liga/desliga Luz e Ar-condicionado, acompanha temperatura e umidade e pode vincular dispositivos externos (Amazon Alexa, Google Home, Ar Smart, Central Elétrica ou Fechadura) informando o nome, sala e IP/token.'
+    },
+    {
+      chaves: ['whatsapp', 'mensagem', 'lembrete', 'aniversario', 'retorno', 'campanha', 'lgpd'],
+      resp: 'O sistema gera mensagens prontas de Lembrete (48h antes), Pós-atendimento, Retorno (30 dias), Aniversário e Pacote acabando na tela Início. Você também pode enviar campanhas segmentadas na aba Clientes e personalizar os textos em Configurações → Mensagens automáticas.'
+    },
+    {
+      chaves: ['tema', 'cor', 'escuro', 'claro', 'idioma', 'ingles', 'espanhol', 'perfil', 'senha', 'foto de perfil'],
+      resp: 'Em Configurações você pode editar seu Perfil e Senha no topo, alternar entre 6 paletas de cores claras e escuras, trocar o idioma (Português, English, Español) e configurar suas contas sociais como Públicas ou Privadas.'
+    },
+    {
+      chaves: ['backup', 'exportar', 'importar', 'salvar', 'dados', 'excluir', 'apagar', 'conta'],
+      resp: 'Os dados ficam salvos localmente no seu navegador. Em Configurações → Backup e Gerenciamento de Dados você pode baixar um arquivo .json de segurança, restaurar um backup ou apagar dados/excluir sua conta.'
+    },
+    {
+      chaves: ['relatorio', 'ocupacao', 'falta', 'ticket', 'desempenho'],
+      resp: 'A aba Relatórios calcula automaticamente sua taxa de ocupação semanal, percentual de faltas nos últimos 30 dias, ticket médio do mês, clientes sem retorno e os procedimentos mais rentáveis.'
+    }
+  ];
+
+  let melhor = null;
+  let maiorScore = 0;
+  for (const t of topicos) {
+    const score = t.chaves.reduce((acc, k) => acc + (q.includes(k) ? 1 : 0), 0);
+    if (score > maiorScore) {
+      maiorScore = score;
+      melhor = t;
+    }
+  }
+
+  return melhor
+    ? melhor.resp
+    : 'Posso te ajudar com qualquer área da Lumi Glow (Agenda, Clientes, Fotos Antes/Depois, Procedimentos, Estoque, Sessões/Pacotes, Financeiro, Relatórios, Automações ou Configurações) e também consultar seus números atuais de clientes, agenda e financeiro. O que você gostaria de saber?';
+}
+
+function processarPerguntaLumizinha(pergunta) {
+  const inp = $('#inpChatLumi');
+  adicionarBolhaLumi('user', pergunta);
+  const resposta = responderLocalInteligente(pergunta);
+  adicionarBolhaLumi('bot', resposta);
+  if (inp) inp.focus();
+}
+
+function iniciarLumizinha() {
+  const img = $('#imgAvatarLumizinha');
+  if (img && LUMIZINHA_AVATAR) {
+    img.src = LUMIZINHA_AVATAR;
+  }
+
+  const faqBox = $('#faqLumizinha');
+  const chatBox = $('#chatLumizinha');
+  if (!faqBox || !chatBox) return;
+
+  faqBox.replaceChildren(...FAQ_LUMIZINHA.map(pergunta =>
+    h('button', {
+      type: 'button', class: 'btn btn-neutro btn-mini',
+      onclick: () => processarPerguntaLumizinha(pergunta)
+    }, pergunta)
+  ));
+
+  if (!chatBox.children.length) {
+    adicionarBolhaLumi('bot', 'Olá! Eu sou a Lumizinha ✧, assistente inteligente da Lumi Glow. Conheço todas as funções do sistema e os dados atuais da sua clínica. Como posso te ajudar hoje?');
+  }
+}
+
+$('#formChatLumi')?.addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = $('#inpChatLumi');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = '';
+  processarPerguntaLumizinha(txt);
+});
+
+// ---------- Denúncias e Contato com Desenvolvedores ----------
+$('#formDenuncia')?.addEventListener('submit', e => {
+  e.preventDefault();
+  db.denuncias.push({
+    id: uid(),
+    categoria: $('#denCat').value,
+    anonimo: $('#denAnon').checked,
+    relato: $('#denRelato').value.trim(),
+    data: new Date().toISOString()
+  });
+  salvar();
+  e.target.reset();
+  alert('Registro enviado com sigilo ao canal de ética e suporte Lumi Glow. Protocolo gerado com sucesso.');
+});
+
+$('#formContatoDev')?.addEventListener('submit', e => {
+  e.preventDefault();
+  const tipo = $('#devTipo').value;
+  const assunto = $('#devAssunto').value.trim();
+  const detalhe = $('#devMsg').value.trim();
+  db.feedbacks.push({ id: uid(), tipo, assunto, detalhe, data: new Date().toISOString() });
+  salvar();
+  e.target.reset();
+  alert(`Sua mensagem (${tipo}) foi registrada para a equipe de desenvolvimento Lumi Glow!`);
+});
 
 // ---------- Configurações ----------
+function renderPaletaTemas() {
+  const box = $('#gradeTemas');
+  if (!box) return;
+  box.replaceChildren(...Object.entries(TEMAS).map(([id, t]) =>
+    h('button', {
+      type: 'button',
+      class: `tema-card ${db.config.tema === id ? 'ativo' : ''}`,
+      onclick: () => {
+        db.config.tema = id;
+        aplicarTema(id);
+        salvar();
+        renderPaletaTemas();
+      }
+    },
+      h('div', { class: 'tema-swatches' }, ...t.swatch.map(cor => h('span', { style: `background:${cor}` }))),
+      h('strong', {}, t.nome),
+      h('small', {}, t.tipo)
+    )
+  ));
+}
+
 function renderConfig() {
   const c = db.config;
+  atualizarIdentidadeUsuario();
+  renderPaletaTemas();
+
+  if ($('#cfgIdioma')) $('#cfgIdioma').value = c.idioma || 'pt-BR';
+
+  if ($('#ntfAg')) {
+    $('#ntfAg').checked = c.notificacoes.agendamentos !== false;
+    $('#ntfEst').checked = c.notificacoes.estoque !== false;
+    $('#ntfRet').checked = c.notificacoes.retornos !== false;
+    $('#ntfSom').checked = !!c.notificacoes.som;
+  }
+
+  if ($('#socInsta')) {
+    $('#socInsta').value = c.sociais.instagram?.usuario || '';
+    $('#socInstaPub').checked = !!c.sociais.instagram?.publico;
+    $('#socWpp').value = c.sociais.whatsapp?.usuario || '';
+    $('#socWppPub').checked = !!c.sociais.whatsapp?.publico;
+    $('#socTiktok').value = c.sociais.tiktok?.usuario || '';
+    $('#socTiktokPub').checked = !!c.sociais.tiktok?.publico;
+    $('#socSite').value = c.sociais.site?.usuario || '';
+    $('#socSitePub').checked = !!c.sociais.site?.publico;
+  }
+
   $('#cfgInicio').value = c.inicio; $('#cfgFim').value = c.fim; $('#cfgInter').value = c.intervalo;
   $('#cfgDias').replaceChildren(...[1, 2, 3, 4, 5, 6, 0].map(d => h('label', {}, h('input', { type: 'checkbox', value: d, checked: c.dias.includes(d) }), NOMES[d])));
   $('#cfgMsgs').replaceChildren(...Object.entries({ lembrete: 'Lembrete (até 48h antes)', pos: 'Pós-atendimento', retorno: 'Retorno (30 dias sem atendimento)', aniv: 'Aniversário', pacote: 'Pacote acabando', vaga: 'Vaga liberada (lista de espera)' })
@@ -1200,7 +1679,60 @@ function renderConfig() {
   $('#listaBloqueios').replaceChildren(...db.bloqueios.filter(b => b.data >= hojeIso).sort((a, b) => a.data.localeCompare(b.data)).map(b =>
     h('li', {}, h('span', {}, `${brData(b.data)} · ${b.ini}–${b.fim}${b.motivo ? ' · ' + b.motivo : ''}`),
       h('button', { type: 'button', class: 'btn btn-perigo', onclick: () => { db.bloqueios = db.bloqueios.filter(x => x.id !== b.id); salvar(); renderConfig(); } }, 'Remover'))));
+
+  iniciarLumizinha();
 }
+
+$('#cfgIdioma')?.addEventListener('change', e => {
+  db.config.idioma = e.target.value;
+  aplicarIdioma(db.config.idioma);
+  salvar();
+});
+
+$('#formNotifConfig')?.addEventListener('submit', e => {
+  e.preventDefault();
+  db.config.notificacoes = {
+    agendamentos: $('#ntfAg').checked,
+    estoque: $('#ntfEst').checked,
+    retornos: $('#ntfRet').checked,
+    som: $('#ntfSom').checked,
+  };
+  salvar();
+  alert('Preferências de notificações salvas.');
+});
+
+$('#formSociais')?.addEventListener('submit', e => {
+  e.preventDefault();
+  db.config.sociais = {
+    instagram: { usuario: $('#socInsta').value.trim(), publico: $('#socInstaPub').checked },
+    whatsapp: { usuario: $('#socWpp').value.trim(), publico: $('#socWppPub').checked },
+    tiktok: { usuario: $('#socTiktok').value.trim(), publico: $('#socTiktokPub').checked },
+    site: { usuario: $('#socSite').value.trim(), publico: $('#socSitePub').checked },
+  };
+  salvar();
+  alert('Contas sociais e privacidade atualizadas.');
+});
+
+$('#btnLimparDados')?.addEventListener('click', () => {
+  if (!confirm('Atenção: isso apagará todos os clientes, agendamentos, financeiro e configurações deste navegador. Deseja continuar?')) return;
+  localStorage.removeItem(KEY);
+  indexedDB.deleteDatabase('lumiglow-fotos');
+  alert('Todos os dados do sistema foram apagados. A página será recarregada.');
+  location.reload();
+});
+
+$('#btnExcluirConta')?.addEventListener('click', () => {
+  const atual = usuarioAtualObj();
+  if (!confirm(`Excluir permanentemente a conta "${atual?.nome || 'atual'}" e encerrar a sessão?`)) return;
+  if (atual) {
+    const lista = getUsuarios().filter(x => x.u.toLowerCase() !== atual.u.toLowerCase());
+    salvarUsuarios(lista);
+  }
+  sessionStorage.removeItem('lumiglow:sessao');
+  sessionStorage.removeItem('lumiglow:usuarioNome');
+  window.location.href = '../login.html';
+});
+
 $('#formHorarios').addEventListener('submit', e => {
   e.preventDefault();
   const ini = $('#cfgInicio').value, fim = $('#cfgFim').value, dias = $$('#cfgDias input:checked').map(i => +i.value);

@@ -178,6 +178,15 @@
             </div>
           </div>
 
+          <!-- NOTIFICAÇÕES DO SISTEMA -->
+          <div class="card">
+            <div class="card-topo">
+              <h3>Notificações e alertas <span class="badge-notif" id="badgeNotifDash">0</span></h3>
+              <button type="button" class="link-ver-todos" onclick="ir('secaoConfig')">gerenciar alertas</button>
+            </div>
+            <ul class="lista" id="listaNotificacoesDash"></ul>
+          </div>
+
           <!-- MENSAGENS AUTOMÁTICAS PARA ENVIAR HOJE -->
           <div class="card">
             <h3>Mensagens para enviar hoje</h3>
@@ -202,50 +211,78 @@
         <!-- CLIENTES -->
         <section id="secaoClientes" class="sec" hidden>
           <h1>Clientes</h1>
+
+          <!-- 1. LISTA DE CLIENTES (ACESSO RÁPIDO) -->
+          <div class="card">
+            <div class="card-topo">
+              <h3>Lista de clientes</h3>
+              <button type="button" class="btn btn-ok btn-mini" onclick="document.getElementById('cNome').focus()">+ Novo cliente</button>
+            </div>
+            <div class="campo">
+              <label for="busca">Buscar por nome ou telefone</label>
+              <input id="busca" type="search" placeholder="Digite o nome ou telefone...">
+            </div>
+            <div class="tabela-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nome</th>
+                    <th>Telefone</th>
+                    <th>LGPD</th>
+                    <th>Fotos</th>
+                    <th>Atendimentos</th>
+                    <th>Último procedimento</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelaClientesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. FORMULÁRIO DE CADASTRO / EDIÇÃO -->
           <div class="card">
             <h3 id="cTitulo">Novo cadastro</h3>
             <form id="formCliente">
               <input type="hidden" id="cId">
+
               <div class="grade-form">
-                <div class="campo"><label for="cNome">Nome</label><input id="cNome" required></div>
+                <div class="campo"><label for="cNome">Nome completo</label><input id="cNome" required></div>
                 <div class="campo"><label for="cTel">Telefone / WhatsApp</label><input id="cTel" data-tel type="tel" placeholder="(11) 99999-9999" required></div>
                 <div class="campo"><label for="cEmail">E-mail</label><input id="cEmail" type="email"></div>
-                <div class="campo"><label for="cNasc">Nascimento</label><input id="cNasc" type="date"></div>
+                <div class="campo"><label for="cNasc">Data de nascimento</label><input id="cNasc" type="date"></div>
+                <div class="campo"><label for="cInd">Indicada por</label><select id="cInd"></select></div>
+                <div class="campo"><label for="cObs">Preferências e observações gerais</label><input id="cObs" placeholder="Ex.: pele sensível, prefere horários à tarde"></div>
               </div>
-              <div class="campo"><label for="cObs">Observações (alergias, preferências)</label><textarea id="cObs" rows="2"></textarea></div>
-              <fieldset>
-                <legend>Anamnese (dado sensível de saúde)</legend>
-                <div class="grade-form">
-                  <div class="campo"><label for="cAlergias">Alergias</label><input id="cAlergias"></div>
-                  <div class="campo"><label for="cMeds">Medicamentos em uso</label><input id="cMeds"></div>
+
+              <details class="anamnese-det" id="anamneseBox">
+                <summary>Anamnese e saúde (clique para preencher)</summary>
+                <div class="anamnese-conteudo">
+                  <div class="grade-form">
+                    <div class="campo"><label for="cAlergias">Alergias</label><input id="cAlergias"></div>
+                    <div class="campo"><label for="cMeds">Medicamentos em uso</label><input id="cMeds"></div>
+                  </div>
+                  <div class="campo"><label for="cHist">Histórico de saúde relevante</label><textarea id="cHist" rows="2"></textarea></div>
+                  <label class="check"><input type="checkbox" id="cGest"> Gestante ou lactante</label>
+                  <label class="check"><input type="checkbox" id="cTermo"> Termo de consentimento do procedimento assinado</label>
                 </div>
-                <div class="campo"><label for="cHist">Histórico de saúde relevante</label><textarea id="cHist" rows="2"></textarea></div>
-                <label class="check"><input type="checkbox" id="cGest"> Gestante ou lactante</label>
-                <label class="check"><input type="checkbox" id="cTermo"> Termo de consentimento do procedimento assinado</label>
-              </fieldset>
-              <div class="campo"><label for="cInd">Indicada por</label><select id="cInd"></select></div>
-              <label class="check"><input type="checkbox" id="cFoto"> Autoriza o registro de fotos de antes e depois.</label>
-              <label class="check"><input type="checkbox" id="cConsent" required> A cliente autorizou o uso dos seus dados e o contato por WhatsApp (LGPD).</label>
+              </details>
+
+              <div class="autorizacoes-box">
+                <label class="check"><input type="checkbox" id="cFoto"> Autoriza o registro de fotos de antes e depois (abre a galeria ao salvar).</label>
+                <label class="check"><input type="checkbox" id="cConsent" required> A cliente autorizou o uso dos seus dados e o contato por WhatsApp (LGPD).</label>
+              </div>
+
               <p class="erro" id="cErro" role="alert"></p>
               <button type="submit" class="btn btn-ok" id="cSalvar">Salvar cliente</button>
               <button type="button" class="btn btn-neutro" id="cCancelar" hidden>Cancelar edição</button>
             </form>
           </div>
 
+          <!-- 3. CAMPANHA SEGMENTADA -->
           <div class="card">
-            <h3>Lista de clientes</h3>
-            <div class="campo"><label for="busca">Buscar por nome ou telefone</label><input id="busca" type="search" placeholder="Digite o nome ou telefone..."></div>
-            <div class="tabela-wrap">
-              <table>
-                <thead><tr><th>Nome</th><th>Telefone</th><th>Consentimento</th><th>Atendimentos</th><th>Último procedimento</th><th>Ações</th></tr></thead>
-                <tbody id="tabelaClientesBody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3>Campanha segmentada</h3>
-            <p class="dica">Só entram clientes que autorizaram o contato.</p>
+            <h3>Campanha segmentada (WhatsApp)</h3>
+            <p class="dica">Filtra apenas clientes com consentimento LGPD ativo.</p>
             <form id="formCampanha">
               <div class="grade-form">
                 <div class="campo"><label for="cpServico">Já fez o procedimento</label><select id="cpServico"></select></div>
@@ -402,7 +439,7 @@
         <!-- AUTOMAÇÕES -->
         <section id="secaoAutomacoes" class="sec" hidden>
           <h1>Automações</h1>
-          <p class="dica">Acompanhe o ambiente da clínica e controle a luz e o ar-condicionado.</p>
+          <p class="dica">Acompanhe o ambiente da clínica, controle equipamentos e vincule assistentes smart.</p>
           <p class="aviso" id="autoAviso" role="status" hidden></p>
 
           <div class="auto-sensores">
@@ -446,6 +483,39 @@
               </div>
             </div>
           </div>
+
+          <div class="card">
+            <h3>Vincular dispositivos inteligentes</h3>
+            <p class="dica">Integre assistentes de voz, controladores infravermelho e módulos elétricos Wi-Fi da clínica.</p>
+            <form id="formVincularDisp">
+              <div class="grade-form">
+                <div class="campo">
+                  <label for="autoTipoDisp">Tipo de dispositivo</label>
+                  <select id="autoTipoDisp">
+                    <option value="alexa">Amazon Alexa / Echo</option>
+                    <option value="google">Google Home / Assistant</option>
+                    <option value="ar">Ar-condicionado Smart (IR/Wi-Fi)</option>
+                    <option value="eletrica">Central Elétrica / Relé Smart</option>
+                    <option value="fechadura">Fechadura Digital da Recepção</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="autoApelidoDisp">Nome do dispositivo</label>
+                  <input id="autoApelidoDisp" placeholder="Ex.: Echo Dot Recepção / Ar Cabine 1" required>
+                </div>
+                <div class="campo">
+                  <label for="autoAmbienteDisp">Ambiente / Sala</label>
+                  <input id="autoAmbienteDisp" placeholder="Ex.: Sala Facial / Recepção">
+                </div>
+                <div class="campo">
+                  <label for="autoEndpointDisp">IP local ou Token Webhook (opcional)</label>
+                  <input id="autoEndpointDisp" placeholder="Ex.: 192.168.1.45 ou skill-id">
+                </div>
+              </div>
+              <button type="submit" class="btn btn-ok">Vincular dispositivo</button>
+            </form>
+            <ul class="lista" id="listaVinculados"></ul>
+          </div>
         </section>
 
         <!-- CONFIGURAÇÕES -->
@@ -453,6 +523,80 @@
           <h1>Configurações</h1>
           <p class="aviso">Os dados ficam salvos só neste navegador. Faça backup com frequência; para usar em mais de um aparelho será preciso um servidor.</p>
 
+          <!-- 1. PERFIL DA CONTA -->
+          <div class="card">
+            <h3>Perfil da conta</h3>
+            <div class="cfg-perfil-row">
+              <span class="avatar cfg-avatar-lg" id="cfgPerfilAvatar" aria-hidden="true">✧</span>
+              <div class="cfg-perfil-dados">
+                <strong id="cfgPerfilNome">Lumi Glow</strong>
+                <small id="cfgPerfilCargo">Administradora</small>
+              </div>
+              <button type="button" class="btn btn-ok btn-mini" id="btnEditarPerfilConfig">Editar perfil e senha</button>
+            </div>
+          </div>
+
+          <!-- 2. APARÊNCIA (6 TEMAS) E IDIOMA -->
+          <div class="card">
+            <h3>Aparência, cores e idioma</h3>
+            <p class="dica">Escolha uma das 6 paletas claras ou escuras e o idioma de exibição do sistema.</p>
+            <div class="temas-grid" id="gradeTemas"></div>
+            <div class="grade-form" style="margin-top:14px;">
+              <div class="campo">
+                <label for="cfgIdioma">Idioma do sistema</label>
+                <select id="cfgIdioma">
+                  <option value="pt-BR">🇧🇷 Português (Brasil)</option>
+                  <option value="en">🇺🇸 English (US)</option>
+                  <option value="es">🇪🇸 Español</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. NOTIFICAÇÕES E ALERTAS -->
+          <div class="card">
+            <h3>Notificações do sistema</h3>
+            <form id="formNotifConfig">
+              <label class="check"><input type="checkbox" id="ntfAg" checked> Alertar agendamentos de hoje pendentes de confirmação</label>
+              <label class="check"><input type="checkbox" id="ntfEst" checked> Alertar quando produtos atingirem o estoque mínimo</label>
+              <label class="check"><input type="checkbox" id="ntfRet" checked> Alertar clientes sem retorno há mais de 30 dias</label>
+              <label class="check"><input type="checkbox" id="ntfSom"> Emitir aviso sonoro discreto ao receber lembretes</label>
+              <button type="submit" class="btn btn-ok">Salvar notificações</button>
+            </form>
+          </div>
+
+          <!-- 4. CONTAS SOCIAIS (PÚBLICO / PRIVADO) -->
+          <div class="card">
+            <h3>Contas sociais vinculadas (Opcional)</h3>
+            <p class="dica">Vincule as redes da clínica e defina se cada perfil ficará em modo Público ou Privado.</p>
+            <form id="formSociais">
+              <div class="grade-form">
+                <div class="campo">
+                  <label for="socInsta">Instagram (@usuario)</label>
+                  <input id="socInsta" placeholder="@lumiglow.estetica">
+                  <label class="check"><input type="checkbox" id="socInstaPub"> Exibir em modo Público</label>
+                </div>
+                <div class="campo">
+                  <label for="socWpp">WhatsApp Comercial</label>
+                  <input id="socWpp" data-tel placeholder="(11) 99999-9999">
+                  <label class="check"><input type="checkbox" id="socWppPub"> Exibir em modo Público</label>
+                </div>
+                <div class="campo">
+                  <label for="socTiktok">TikTok (@usuario)</label>
+                  <input id="socTiktok" placeholder="@lumiglow">
+                  <label class="check"><input type="checkbox" id="socTiktokPub"> Exibir em modo Público</label>
+                </div>
+                <div class="campo">
+                  <label for="socSite">Site / Linktree</label>
+                  <input id="socSite" placeholder="https://lumiglow.com.br">
+                  <label class="check"><input type="checkbox" id="socSitePub"> Exibir em modo Público</label>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-ok">Salvar contas sociais</button>
+            </form>
+          </div>
+
+          <!-- 5. FUNCIONAMENTO DA CLÍNICA -->
           <div class="card">
             <h3>Horário de atendimento</h3>
             <form id="formHorarios">
@@ -501,11 +645,102 @@
             <form id="formMsgs"><div id="cfgMsgs"></div><button type="submit" class="btn btn-ok">Salvar mensagens</button></form>
           </div>
 
+          <!-- 6. LUMIZINHA (IA DE AJUDA), DENÚNCIAS, CONTATO DEVS & FEEDBACK -->
+          <div class="dashboard-cols">
+            <div class="card">
+              <div class="lumi-header">
+                <img id="imgAvatarLumizinha" src="../images/Lumizinha_IA.jfif" alt="Lumizinha IA" class="lumi-avatar" onerror="if(!this.dataset.t){this.dataset.t=1;this.src='../imagens/lumizinha.png';}else if(this.dataset.t==1){this.dataset.t=2;this.src='lumizinha.png';}">
+                <div>
+                  <h3>Lumizinha · Assistente Inteligente</h3>
+                  <p class="dica" style="margin:0;">Tire qualquer dúvida sobre o sistema, seus dados da clínica ou procedimentos.</p>
+                </div>
+              </div>
+
+              <div class="faq-chips" id="faqLumizinha"></div>
+              <div class="lumi-chat-box" id="chatLumizinha"></div>
+              <form id="formChatLumi" class="lumi-chat-form">
+                <input id="inpChatLumi" placeholder="Pergunte qualquer coisa sobre o site ou sua clínica..." required>
+                <button type="submit" class="btn btn-ok btn-mini" id="btnEnviarLumi">Enviar</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <h3>Canal de Denúncias & Suporte Ético</h3>
+              <p class="dica">Reporte irregularidades, problemas de conduta ou falhas graves com confidencialidade.</p>
+              <form id="formDenuncia">
+                <div class="campo">
+                  <label for="denCat">Tipo de ocorrência</label>
+                  <select id="denCat">
+                    <option>Conduta / Atendimento</option>
+                    <option>Segurança / Privacidade de Dados</option>
+                    <option>Irregularidade Operacional</option>
+                    <option>Outro</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="denRelato">Descrição detalhada</label>
+                  <textarea id="denRelato" rows="3" placeholder="Descreva o ocorrido..." required></textarea>
+                </div>
+                <label class="check"><input type="checkbox" id="denAnon" checked> Enviar de forma anônima</label>
+                <button type="submit" class="btn btn-perigo">Registrar denúncia</button>
+              </form>
+            </div>
+          </div>
+
           <div class="card">
-            <h3>Backup</h3>
+            <h3>Contatar Desenvolvedores & Enviar Feedback</h3>
+            <p class="dica">Envie sugestões de melhoria, reporte bugs ou fale diretamente com a equipe técnica Lumi Glow.</p>
+            <form id="formContatoDev">
+              <div class="grade-form">
+                <div class="campo">
+                  <label for="devTipo">Assunto</label>
+                  <select id="devTipo">
+                    <option>Feedback / Sugestão</option>
+                    <option>Reportar Erro Técnico</option>
+                    <option>Suporte aos Desenvolvedores</option>
+                  </select>
+                </div>
+                <div class="campo">
+                  <label for="devAssunto">Título breve</label>
+                  <input id="devAssunto" placeholder="Ex.: Sugestão para relatórios" required>
+                </div>
+              </div>
+              <div class="campo">
+                <label for="devMsg">Mensagem</label>
+                <textarea id="devMsg" rows="2" placeholder="Conte-nos sua ideia ou dúvida técnica..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-ok">Enviar aos desenvolvedores</button>
+            </form>
+          </div>
+
+          <!-- 7. TERMOS DE SERVIÇO E POLÍTICA DE PRIVACIDADE -->
+          <div class="card">
+            <h3>Termos de Serviço e Política de Privacidade</h3>
+            <p class="dica">Diretrizes legais, concessões de uso da plataforma e proteção de dados (LGPD).</p>
+            <details class="anamnese-det">
+              <summary>Ler Termos de Serviço, Concessões e Política de Privacidade</summary>
+              <div class="anamnese-conteudo termos-texto">
+                <p><strong>1. Concessão de Uso e Licença:</strong> A plataforma Lumi Glow concede à clínica usuária licença não exclusiva e intransferível para gestão interna de agenda, clientes, sessões, financeiro e automações.</p>
+                <p><strong>2. Privacidade e Proteção de Dados (LGPD):</strong> Os dados cadastrados permanecem sob guarda exclusiva da clínica no armazenamento local do dispositivo. O envio de mensagens via WhatsApp e o registro de imagens de antes e depois dependem de consentimento expresso da cliente.</p>
+                <p><strong>3. Responsabilidade pelo Backup:</strong> Como o sistema opera localmente sem servidor externo obrigatório, a clínica compromete-se a exportar cópias de segurança regularmente.</p>
+                <p><strong>4. Contas Sociais e Integrações:</strong> A vinculação de redes sociais e dispositivos smart é opcional, cabendo ao administrador definir a visibilidade pública ou privada.</p>
+              </div>
+            </details>
+          </div>
+
+          <!-- 8. BACKUP E EXCLUIR CONTA / DADOS -->
+          <div class="card">
+            <h3>Backup e Gerenciamento de Dados</h3>
             <p class="dica">O backup não inclui as fotos: elas ficam guardadas à parte neste navegador.</p>
             <button type="button" class="btn btn-neutro" id="btnExportar">Baixar backup</button>
             <label class="btn btn-neutro">Restaurar backup<input type="file" id="inputImportar" accept="application/json" hidden></label>
+
+            <div class="zona-perigo">
+              <strong>Zona de perigo</strong>
+              <p class="dica">Ações irreversíveis. Recomendamos baixar um backup antes de prosseguir.</p>
+              <button type="button" class="btn btn-perigo" id="btnLimparDados">Apagar todos os dados do sistema</button>
+              <button type="button" class="btn btn-perigo" id="btnExcluirConta">Excluir minha conta</button>
+            </div>
           </div>
         </section>
 
